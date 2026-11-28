@@ -1,8 +1,6 @@
-"""Freeze operational thresholds using unseen calibration parts only."""
+"""Score calibration parts so pending parts get a same-variant conformal share."""
 
 from dataclasses import dataclass
-
-import numpy as np
 
 from .novelty import by_series
 
@@ -11,21 +9,31 @@ MIN_CALIBRATION = 10
 
 @dataclass(frozen=True)
 class Calibration:
-    threshold: float
-    scores: list
+    """Frozen scores of one variant's independent calibration parts."""
+
+    scores: tuple
+
+    def share(self, score):
+        """Upper-tail conformal share ``(1 + #{cal >= score}) / (n + 1)``.
+
+        Both the numerator and the denominator gain one so a score above every
+        calibration part still gets a positive share instead of zero, and the
+        share is never below ``1 / (n + 1)``.
+        """
+        exceed = sum(1 for item in self.scores if item >= score)
+        return (exceed + 1) / (len(self.scores) + 1)
 
 
-def calibrate(rows, models, quantile):
-    thresholds, diagnostic = {}, []
+def calibrate(rows, models):
+    calibrations, diagnostic = {}, []
     for series, samples in sorted(by_series(rows).items()):
         if series not in models or len(samples) < MIN_CALIBRATION:
             continue
-        scores = models[series].score(samples)
-        cutoff = float(np.quantile(scores, quantile, method='higher'))
-        thresholds[series] = Calibration(cutoff, [float(score) for score in scores])
-        diagnostic.extend({'part_id': row['part_id'], 'clip_variant': series,
-                           'score': float(score), 'threshold': cutoff, 'above_threshold': bool(score > cutoff)}
+        scores = tuple(float(score) for score in models[series].score(samples))
+        calibrations[series] = Calibration(scores)
+        diagnostic.extend({'part_id': row['part_id'], 'clip_variant': series, 'score': score,
+                           'calibration_rows': len(scores)}
                           for row, score in zip(samples, scores))
-    if not thresholds:
+    if not calibrations:
         raise ValueError(f'至少一个已建模系列须有 {MIN_CALIBRATION} 条独立校准记录')
-    return thresholds, diagnostic
+    return calibrations, diagnostic

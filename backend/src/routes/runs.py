@@ -24,6 +24,11 @@ def detail(run_id: int, session: Db, actor: Actor):
     return report_detail(session, run_id, actor)
 
 
+@router.post('/{run_id}/cancel')
+def cancel(run_id: int, session: Db, actor: Writer):
+    return runs.cancel_run(session, run_id, actor)
+
+
 @router.post('/{run_id}/review', response_model=ReviewInfo, status_code=201)
 def review(run_id: int, payload: ReviewCreate, session: Db, actor: Admin):
     return reviews.submit(session, run_id, payload, actor)

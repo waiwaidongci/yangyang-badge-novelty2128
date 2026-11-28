@@ -3,7 +3,8 @@
 from .account import Account
 from .audit import Audit
 from .dataset import Dataset
+from .quota import Reservation, ShiftBudget
 from .review import Review
 from .run import Run
 
-__all__ = ['Account', 'Audit', 'Dataset', 'Review', 'Run']
+__all__ = ['Account', 'Audit', 'Dataset', 'Reservation', 'Review', 'Run', 'ShiftBudget']
